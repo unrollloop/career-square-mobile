@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Career Square",
+    "slug": "career-square",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "careersquare",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#2563eb"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.unrollloop.careersquare"
+    },
+    "android": {
+      "package": "com.unrollloop.careersquare",
+      "adaptiveIcon": {
+        "backgroundColor": "#2563eb"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
