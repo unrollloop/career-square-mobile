@@ -5,9 +5,11 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "careersquare",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
+      "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#2563eb"
     },
@@ -18,11 +20,13 @@
     "android": {
       "package": "com.unrollloop.careersquare",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2563eb"
       }
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
     }
   }
 }
