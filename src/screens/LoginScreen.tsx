@@ -32,6 +32,10 @@ import { Input } from "../components/Input";
 import { Button } from "../components/Button";
 import { TurnstileField } from "../components/TurnstileField";
 import { useDialog } from "../components/GlassDialog";
+import {
+  OpticalOtpVerifier,
+  type OtpVerifyState,
+} from "../components/OpticalOtpVerifier";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type AuthTab = "PASSWORD" | "OTP" | "MAGIC";
@@ -47,6 +51,8 @@ export function LoginScreen() {
   const [password, setPassword] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [otpState, setOtpState] = useState<OtpVerifyState>("idle");
+  const [otpError, setOtpError] = useState<string | null>(null);
   const [magicSent, setMagicSent] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -68,6 +74,8 @@ export function LoginScreen() {
     setMagicSent(false);
     setResetSent(false);
     setOtpCode("");
+    setOtpState("idle");
+    setOtpError(null);
     bumpTurnstile();
   };
 
@@ -124,9 +132,12 @@ export function LoginScreen() {
 
   const handleOtpVerify = async () => {
     if (otpCode.trim().length !== 6) {
-      showAlert("Invalid code", "Enter the 6-digit verification code.", "warning");
+      setOtpState("error");
+      setOtpError("Enter all 6 digits to verify.");
       return;
     }
+    setOtpState("verifying");
+    setOtpError(null);
     setLoading(true);
     try {
       await gateway("auth.otp.verify", {
@@ -134,9 +145,12 @@ export function LoginScreen() {
         code: otpCode.trim(),
       });
       await refresh();
-      navigation.goBack();
+      setOtpState("success");
     } catch (err) {
-      showAlert("Verification failed", err instanceof Error ? err.message : "Invalid code", "error");
+      setOtpState("error");
+      setOtpError(
+        err instanceof Error ? err.message : "Incorrect code. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -290,6 +304,29 @@ export function LoginScreen() {
 
             <MotionEntrance delay={100}>
               <GlassCard contentStyle={{ gap: 14 }}>
+                {tab === "OTP" && otpSent ? (
+                  <OpticalOtpVerifier
+                    email={email}
+                    code={otpCode}
+                    onChangeCode={setOtpCode}
+                    state={otpState}
+                    errorMessage={otpError}
+                    onSubmit={() => void handleOtpVerify()}
+                    onContinue={() => navigation.goBack()}
+                    onResetError={() => {
+                      setOtpState("idle");
+                      setOtpError(null);
+                    }}
+                    onResend={() => {
+                      setOtpSent(false);
+                      setOtpCode("");
+                      setOtpState("idle");
+                      setOtpError(null);
+                      bumpTurnstile();
+                    }}
+                  />
+                ) : (
+                  <>
                 <Input
                   label="Email"
                   value={email}
@@ -373,47 +410,16 @@ export function LoginScreen() {
                     />
                   </>
                 ) : tab === "OTP" ? (
-                  otpSent ? (
-                    <>
-                      <Input
-                        label="6-digit verification code"
-                        value={otpCode}
-                        onChangeText={setOtpCode}
-                        placeholder="123456"
-                        keyboardType="number-pad"
-                        maxLength={6}
-                        leftIcon={<KeyRound size={16} color={colors.textTertiary} />}
-                      />
-                      <Button
-                        title="Verify & Sign In"
-                        size="lg"
-                        fullWidth
-                        loading={loading}
-                        onPress={() => void handleOtpVerify()}
-                      />
-                      <Button
-                        title="Resend code"
-                        variant="ghost"
-                        fullWidth
-                        onPress={() => {
-                          setOtpSent(false);
-                          setOtpCode("");
-                          bumpTurnstile();
-                        }}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <TurnstileField onVerify={handleTurnstileVerify} resetKey={turnstileKey} />
-                      <Button
-                        title="Send Login Code"
-                        size="lg"
-                        fullWidth
-                        loading={loading}
-                        onPress={() => void handleOtpRequest()}
-                      />
-                    </>
-                  )
+                  <>
+                    <TurnstileField onVerify={handleTurnstileVerify} resetKey={turnstileKey} />
+                    <Button
+                      title="Send Login Code"
+                      size="lg"
+                      fullWidth
+                      loading={loading}
+                      onPress={() => void handleOtpRequest()}
+                    />
+                  </>
                 ) : magicSent ? (
                   <View style={[styles.successBox, { backgroundColor: colors.successSoft }]}>
                     <CheckCircle2 size={22} color={colors.success} />
@@ -447,6 +453,8 @@ export function LoginScreen() {
                     }}
                   />
                 ) : null}
+                  </>
+                )}
               </GlassCard>
             </MotionEntrance>
 
