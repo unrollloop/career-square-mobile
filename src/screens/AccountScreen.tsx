@@ -1,4 +1,4 @@
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigation } from "@react-navigation/native";
@@ -25,6 +25,7 @@ import { GlassCard } from "../components/GlassCard";
 import { MotionEntrance } from "../components/MotionEntrance";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
+import { useDialog } from "../components/GlassDialog";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -37,6 +38,7 @@ const THEMES: Array<{ id: ThemeMode; label: string; icon: typeof Sun }> = [
 export function AccountScreen() {
   const { colors, mode, setMode, isDark } = useTheme();
   const { user, signOut, isSigningOut } = useAuth();
+  const { showDialog } = useDialog();
   const navigation = useNavigation<Nav>();
 
   const usageQuery = useQuery({
@@ -46,10 +48,15 @@ export function AccountScreen() {
   });
 
   const confirmSignOut = () => {
-    Alert.alert("Sign out", "Are you sure you want to sign out?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => void signOut() },
-    ]);
+    showDialog({
+      title: "Sign out",
+      message: "Are you sure you want to sign out of Career Square?",
+      tone: "warning",
+      cancelLabel: "Cancel",
+      confirmLabel: "Sign out",
+      danger: true,
+      onConfirm: () => void signOut(),
+    });
   };
 
   return (

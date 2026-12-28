@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -25,12 +24,14 @@ import { LogoMark } from "../components/LogoMark";
 import { Input } from "../components/Input";
 import { Button } from "../components/Button";
 import { TurnstileField } from "../components/TurnstileField";
+import { useDialog } from "../components/GlassDialog";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export function RegisterScreen() {
   const { colors, isDark } = useTheme();
   const { refresh } = useAuth();
+  const { showAlert } = useDialog();
   const navigation = useNavigation<Nav>();
 
   const [role, setRole] = useState<"CANDIDATE" | "VENDOR">("CANDIDATE");
@@ -47,11 +48,11 @@ export function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password) {
-      Alert.alert("Missing details", "Please complete all fields.");
+      showAlert("Missing details", "Please complete all fields.", "warning");
       return;
     }
     if (!turnstileToken) {
-      Alert.alert("Verification required", "Please complete the verification check first.");
+      showAlert("Verification required", "Please complete the verification check first.", "warning");
       return;
     }
     setLoading(true);
@@ -67,9 +68,10 @@ export function RegisterScreen() {
       navigation.goBack();
     } catch (err) {
       setTurnstileKey((k) => k + 1);
-      Alert.alert(
+      showAlert(
         "Registration failed",
         err instanceof Error ? err.message : "Could not create account",
+        "error",
       );
     } finally {
       setLoading(false);

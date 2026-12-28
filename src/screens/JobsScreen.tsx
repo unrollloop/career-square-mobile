@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -30,6 +29,7 @@ import { JobCard } from "../components/JobCard";
 import { SkeletonCard } from "../components/SkeletonCard";
 import { EmptyState } from "../components/EmptyState";
 import { Button } from "../components/Button";
+import { useDialog } from "../components/GlassDialog";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -44,6 +44,7 @@ const FILTERS = [
 export function JobsScreen() {
   const { colors, isDark } = useTheme();
   const { user } = useAuth();
+  const { showAlert } = useDialog();
   const navigation = useNavigation<Nav>();
   const queryClient = useQueryClient();
 
@@ -90,7 +91,7 @@ export function JobsScreen() {
       void queryClient.invalidateQueries({ queryKey: ["saved-jobs"] });
     },
     onError: (err: Error) => {
-      Alert.alert("Could not update bookmark", err.message);
+      showAlert("Could not update bookmark", err.message, "error");
     },
   });
 
@@ -100,7 +101,7 @@ export function JobsScreen() {
       return;
     }
     if (user.actorType !== "CANDIDATE") {
-      Alert.alert("Candidate feature", "Switch to a candidate account to bookmark jobs.");
+      showAlert("Candidate feature", "Switch to a candidate account to bookmark jobs.", "info");
       return;
     }
     toggleSaveMutation.mutate(job);

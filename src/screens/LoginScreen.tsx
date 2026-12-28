@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -32,6 +31,7 @@ import { LogoMark } from "../components/LogoMark";
 import { Input } from "../components/Input";
 import { Button } from "../components/Button";
 import { TurnstileField } from "../components/TurnstileField";
+import { useDialog } from "../components/GlassDialog";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type AuthTab = "PASSWORD" | "OTP" | "MAGIC";
@@ -39,6 +39,7 @@ type AuthTab = "PASSWORD" | "OTP" | "MAGIC";
 export function LoginScreen() {
   const { colors, isDark } = useTheme();
   const { refresh } = useAuth();
+  const { showAlert } = useDialog();
   const navigation = useNavigation<Nav>();
 
   const [tab, setTab] = useState<AuthTab>("PASSWORD");
@@ -72,11 +73,11 @@ export function LoginScreen() {
 
   const handlePasswordLogin = async () => {
     if (!email.trim() || !password) {
-      Alert.alert("Missing details", "Enter your email and password.");
+      showAlert("Missing details", "Enter your email and password.", "warning");
       return;
     }
     if (!turnstileToken) {
-      Alert.alert("Verification required", "Please complete the verification check first.");
+      showAlert("Verification required", "Please complete the verification check first.", "warning");
       return;
     }
     setLoading(true);
@@ -90,7 +91,7 @@ export function LoginScreen() {
       navigation.goBack();
     } catch (err) {
       bumpTurnstile();
-      Alert.alert("Sign in failed", err instanceof Error ? err.message : "Unable to sign in");
+      showAlert("Sign in failed", err instanceof Error ? err.message : "Unable to sign in", "error");
     } finally {
       setLoading(false);
     }
@@ -98,11 +99,11 @@ export function LoginScreen() {
 
   const handleOtpRequest = async () => {
     if (!email.trim()) {
-      Alert.alert("Missing email", "Enter your email address.");
+      showAlert("Missing email", "Enter your email address.", "warning");
       return;
     }
     if (!turnstileToken) {
-      Alert.alert("Verification required", "Please complete the verification check first.");
+      showAlert("Verification required", "Please complete the verification check first.", "warning");
       return;
     }
     setLoading(true);
@@ -112,10 +113,10 @@ export function LoginScreen() {
         turnstileToken,
       });
       setOtpSent(true);
-      Alert.alert("Code sent", `We sent a 6-digit login code to ${email.trim().toLowerCase()}.`);
+      showAlert("Code sent", `We sent a 6-digit login code to ${email.trim().toLowerCase()}.`, "success");
     } catch (err) {
       bumpTurnstile();
-      Alert.alert("Could not send code", err instanceof Error ? err.message : "Request failed");
+      showAlert("Could not send code", err instanceof Error ? err.message : "Request failed", "error");
     } finally {
       setLoading(false);
     }
@@ -123,7 +124,7 @@ export function LoginScreen() {
 
   const handleOtpVerify = async () => {
     if (otpCode.trim().length !== 6) {
-      Alert.alert("Invalid code", "Enter the 6-digit verification code.");
+      showAlert("Invalid code", "Enter the 6-digit verification code.", "warning");
       return;
     }
     setLoading(true);
@@ -135,7 +136,7 @@ export function LoginScreen() {
       await refresh();
       navigation.goBack();
     } catch (err) {
-      Alert.alert("Verification failed", err instanceof Error ? err.message : "Invalid code");
+      showAlert("Verification failed", err instanceof Error ? err.message : "Invalid code", "error");
     } finally {
       setLoading(false);
     }
@@ -143,11 +144,11 @@ export function LoginScreen() {
 
   const handleMagicLink = async () => {
     if (!email.trim()) {
-      Alert.alert("Missing email", "Enter your email address.");
+      showAlert("Missing email", "Enter your email address.", "warning");
       return;
     }
     if (!turnstileToken) {
-      Alert.alert("Verification required", "Please complete the verification check first.");
+      showAlert("Verification required", "Please complete the verification check first.", "warning");
       return;
     }
     setLoading(true);
@@ -159,7 +160,7 @@ export function LoginScreen() {
       setMagicSent(true);
     } catch (err) {
       bumpTurnstile();
-      Alert.alert("Could not send link", err instanceof Error ? err.message : "Request failed");
+      showAlert("Could not send link", err instanceof Error ? err.message : "Request failed", "error");
     } finally {
       setLoading(false);
     }
@@ -167,11 +168,11 @@ export function LoginScreen() {
 
   const handleResetRequest = async () => {
     if (!email.trim()) {
-      Alert.alert("Missing email", "Enter your email address.");
+      showAlert("Missing email", "Enter your email address.", "warning");
       return;
     }
     if (!turnstileToken) {
-      Alert.alert("Verification required", "Please complete the verification check first.");
+      showAlert("Verification required", "Please complete the verification check first.", "warning");
       return;
     }
     setLoading(true);
@@ -181,10 +182,10 @@ export function LoginScreen() {
         turnstileToken,
       });
       setResetSent(true);
-      Alert.alert("Reset code sent", "Check your email for the 6-digit password reset code.");
+      showAlert("Reset code sent", "Check your email for the 6-digit password reset code.", "success");
     } catch (err) {
       bumpTurnstile();
-      Alert.alert("Reset failed", err instanceof Error ? err.message : "Request failed");
+      showAlert("Reset failed", err instanceof Error ? err.message : "Request failed", "error");
     } finally {
       setLoading(false);
     }
@@ -192,7 +193,7 @@ export function LoginScreen() {
 
   const handleResetConfirm = async () => {
     if (otpCode.trim().length !== 6 || newPassword.length < 8) {
-      Alert.alert("Invalid details", "Enter the 6-digit code and a new password (8+ chars).");
+      showAlert("Invalid details", "Enter the 6-digit code and a new password (8+ chars).", "warning");
       return;
     }
     setLoading(true);
@@ -205,7 +206,7 @@ export function LoginScreen() {
       await refresh();
       navigation.goBack();
     } catch (err) {
-      Alert.alert("Could not reset password", err instanceof Error ? err.message : "Invalid code");
+      showAlert("Could not reset password", err instanceof Error ? err.message : "Invalid code", "error");
     } finally {
       setLoading(false);
     }

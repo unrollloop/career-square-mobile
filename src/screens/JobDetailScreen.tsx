@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Modal,
   Pressable,
@@ -48,6 +47,7 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { EmptyState } from "../components/EmptyState";
+import { useDialog } from "../components/GlassDialog";
 
 type Route = RouteProp<RootStackParamList, "JobDetail">;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -55,6 +55,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export function JobDetailScreen() {
   const { colors, isDark } = useTheme();
   const { user } = useAuth();
+  const { showAlert, showDialog } = useDialog();
   const route = useRoute<Route>();
   const navigation = useNavigation<Nav>();
   const queryClient = useQueryClient();
@@ -88,7 +89,7 @@ export function JobDetailScreen() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["saved-jobs"] });
     },
-    onError: (err: Error) => Alert.alert("Error", err.message),
+    onError: (err: Error) => showAlert("Error", err.message, "error"),
   });
 
   const applyMutation = useMutation({
@@ -103,9 +104,9 @@ export function JobDetailScreen() {
       setApplyOpen(false);
       setCoverNote("");
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
-      Alert.alert("Application sent", "Track your status anytime in the Applied tab.");
+      showAlert("Application sent", "Track your status anytime in the Applied tab.", "success");
     },
-    onError: (err: Error) => Alert.alert("Could not apply", err.message),
+    onError: (err: Error) => showAlert("Could not apply", err.message, "error"),
   });
 
   const handlePrimaryAction = async () => {
@@ -117,21 +118,18 @@ export function JobDetailScreen() {
     if (job.applyType === "external" && job.externalApplyUrl) {
       await Linking.openURL(job.externalApplyUrl);
       if (user?.actorType === "CANDIDATE") {
-        Alert.alert(
-          "Track this application?",
-          "Once you finish applying on the company portal, add it to your Applied tracker.",
-          [
-            { text: "Not now", style: "cancel" },
-            {
-              text: "Yes, track it",
-              onPress: () => {
-                void gateway("application.confirmExternal", { jobId: job.id })
-                  .then(() => queryClient.invalidateQueries({ queryKey: ["applications"] }))
-                  .catch((e: Error) => Alert.alert("Error", e.message));
-              },
-            },
-          ],
-        );
+        showDialog({
+          title: "Track this application?",
+          message: "Once you finish applying on the company portal, add it to your Applied tracker.",
+          tone: "info",
+          cancelLabel: "Not now",
+          confirmLabel: "Yes, track it",
+          onConfirm: () => {
+            void gateway("application.confirmExternal", { jobId: job.id })
+              .then(() => queryClient.invalidateQueries({ queryKey: ["applications"] }))
+              .catch((e: Error) => showAlert("Error", e.message, "error"));
+          },
+        });
       }
       return;
     }
@@ -140,7 +138,7 @@ export function JobDetailScreen() {
       return;
     }
     if (user.actorType !== "CANDIDATE") {
-      Alert.alert("Candidate account required", "Please sign in with a candidate account to apply.");
+      showAlert("Candidate account required", "Please sign in with a candidate account to apply.", "warning");
       return;
     }
     setApplyOpen(true);

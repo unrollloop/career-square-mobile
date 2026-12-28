@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,6 +26,7 @@ import { MotionEntrance } from "../components/MotionEntrance";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
+import { useDialog } from "../components/GlassDialog";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -75,6 +75,7 @@ function computeDiscountedAmount(
 export function PricingScreen() {
   const { colors, isDark } = useTheme();
   const { user, refresh } = useAuth();
+  const { showAlert } = useDialog();
   const navigation = useNavigation<Nav>();
   const queryClient = useQueryClient();
 
@@ -129,7 +130,7 @@ export function PricingScreen() {
     onError: (err: Error) => {
       setAppliedCoupon(null);
       setCouponMessage(null);
-      Alert.alert("Invalid coupon", err.message);
+      showAlert("Invalid coupon", err.message, "error");
     },
   });
 
@@ -139,11 +140,21 @@ export function PricingScreen() {
       return;
     }
 
+    if (!user.actorId || user.actorType === "ADMIN") {
+      showAlert(
+        "Subscription not needed",
+        "Admin accounts already have full access and don't require a plan. Sign in with a Candidate or Vendor account to upgrade.",
+        "info",
+      );
+      return;
+    }
+
     const expectedSubject = user.actorType === "VENDOR_MEMBER" ? "VENDOR" : "CANDIDATE";
-    if (!user.isAdmin && plan.subjectType !== expectedSubject) {
-      Alert.alert(
+    if (plan.subjectType !== expectedSubject) {
+      showAlert(
         "Plan mismatch",
         `This is a ${plan.subjectType.toLowerCase()} plan. Switch to the ${expectedSubject.toLowerCase()}s tab to view your eligible plans.`,
+        "warning",
       );
       return;
     }
@@ -165,17 +176,22 @@ export function PricingScreen() {
         setAppliedCoupon(null);
         setCouponCode("");
         setCouponMessage(null);
-        Alert.alert(
+        showAlert(
           "Plan activated!",
           outcome.freeWithCoupon
             ? `${plan.name} was activated for free with your coupon.`
             : `You're now upgraded to ${plan.name}.`,
+          "success",
         );
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Checkout failed";
       if (msg !== "Payment cancelled") {
-        Alert.alert("Checkout error", msg);
+        const friendly =
+          msg.toLowerCase().includes("actor required")
+            ? "This account type isn't linked to a Candidate or Vendor profile yet. Sign in with a Candidate or Vendor account to upgrade."
+            : msg;
+        showAlert("Checkout error", friendly, "error");
       }
     } finally {
       setCheckingOutPlan(null);

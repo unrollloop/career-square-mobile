@@ -6,6 +6,7 @@ import { ThemeProvider, useTheme } from "./src/theme/ThemeContext";
 import { AuthProvider, useAuth } from "./src/lib/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { SplashScreen } from "./src/components/SplashScreen";
+import { GlassDialogProvider } from "./src/components/GlassDialog";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,7 +50,9 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <AuthProvider>
-            <AppShell />
+            <GlassDialogProvider>
+              <AppShell />
+            </GlassDialogProvider>
           </AuthProvider>
         </ThemeProvider>
       </QueryClientProvider>

@@ -1,4 +1,4 @@
-import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigation } from "@react-navigation/native";
@@ -19,12 +19,14 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { SkeletonCard } from "../components/SkeletonCard";
+import { useDialog } from "../components/GlassDialog";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export function SavedJobsScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
+  const { showAlert } = useDialog();
   const navigation = useNavigation<Nav>();
   const queryClient = useQueryClient();
 
@@ -37,7 +39,7 @@ export function SavedJobsScreen() {
   const unsaveMutation = useMutation({
     mutationFn: (jobId: string) => gateway("job.unsave", { jobId }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["saved-jobs"] }),
-    onError: (err: Error) => Alert.alert("Error", err.message),
+    onError: (err: Error) => showAlert("Error", err.message, "error"),
   });
 
   return (

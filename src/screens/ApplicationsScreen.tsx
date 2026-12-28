@@ -1,4 +1,4 @@
-import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigation } from "@react-navigation/native";
@@ -20,12 +20,14 @@ import { ApplicationStageStepper } from "../components/ApplicationStageStepper";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { SkeletonCard } from "../components/SkeletonCard";
+import { useDialog } from "../components/GlassDialog";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export function ApplicationsScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
+  const { showAlert, showDialog } = useDialog();
   const navigation = useNavigation<Nav>();
   const queryClient = useQueryClient();
 
@@ -39,22 +41,19 @@ export function ApplicationsScreen() {
     mutationFn: (applicationId: string) =>
       gateway("application.withdraw", { applicationId }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["applications"] }),
-    onError: (err: Error) => Alert.alert("Error", err.message),
+    onError: (err: Error) => showAlert("Error", err.message, "error"),
   });
 
   const confirmWithdraw = (item: ApplicationItem) => {
-    Alert.alert(
-      "Withdraw application?",
-      `Are you sure you want to withdraw from ${item.jobTitle}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Withdraw",
-          style: "destructive",
-          onPress: () => withdrawMutation.mutate(item.id),
-        },
-      ],
-    );
+    showDialog({
+      title: "Withdraw application?",
+      message: `Are you sure you want to withdraw from ${item.jobTitle}?`,
+      tone: "warning",
+      cancelLabel: "Cancel",
+      confirmLabel: "Withdraw",
+      danger: true,
+      onConfirm: () => withdrawMutation.mutate(item.id),
+    });
   };
 
   return (
