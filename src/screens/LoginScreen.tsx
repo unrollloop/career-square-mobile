@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,10 +14,9 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
   ArrowLeft,
-  CheckCircle2,
-  KeyRound,
   Lock,
   Mail,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react-native";
 import { useTheme } from "../theme/ThemeContext";
@@ -27,15 +27,17 @@ import type { RootStackParamList } from "../navigation/types";
 import { GlassBackground } from "../components/GlassBackground";
 import { GlassCard } from "../components/GlassCard";
 import { MotionEntrance } from "../components/MotionEntrance";
-import { LogoMark } from "../components/LogoMark";
 import { Input } from "../components/Input";
 import { Button } from "../components/Button";
 import { TurnstileField } from "../components/TurnstileField";
-import { useDialog } from "../components/GlassDialog";
 import {
   OpticalOtpVerifier,
   type OtpVerifyState,
 } from "../components/OpticalOtpVerifier";
+import {
+  OpticalStatusOrb,
+  type OrbStatus,
+} from "../components/OpticalStatusOrb";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type AuthTab = "PASSWORD" | "OTP" | "MAGIC";
@@ -43,7 +45,6 @@ type AuthTab = "PASSWORD" | "OTP" | "MAGIC";
 export function LoginScreen() {
   const { colors, isDark } = useTheme();
   const { refresh } = useAuth();
-  const { showAlert } = useDialog();
   const navigation = useNavigation<Nav>();
 
   const [tab, setTab] = useState<AuthTab>("PASSWORD");
@@ -57,9 +58,24 @@ export function LoginScreen() {
   const [forgotMode, setForgotMode] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [newPassword, setNewPassword] = useState("");
+  const [orbStatus, setOrbStatus] = useState<OrbStatus>("idle");
+  const [inlineError, setInlineError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileKey, setTurnstileKey] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  const cardShake = useRef(new Animated.Value(0)).current;
+
+  const triggerShake = () => {
+    Animated.sequence([
+      Animated.timing(cardShake, { toValue: -10, duration: 55, useNativeDriver: true }),
+      Animated.timing(cardShake, { toValue: 10, duration: 55, useNativeDriver: true }),
+      Animated.timing(cardShake, { toValue: -7, duration: 50, useNativeDriver: true }),
+      Animated.timing(cardShake, { toValue: 7, duration: 50, useNativeDriver: true }),
+      Animated.timing(cardShake, { toValue: -3, duration: 40, useNativeDriver: true }),
+      Animated.timing(cardShake, { toValue: 0, duration: 40, useNativeDriver: true }),
+    ]).start();
+  };
 
   const handleTurnstileVerify = useCallback((token: string) => {
     setTurnstileToken(token);
@@ -76,19 +92,27 @@ export function LoginScreen() {
     setOtpCode("");
     setOtpState("idle");
     setOtpError(null);
+    setOrbStatus("idle");
+    setInlineError(null);
     bumpTurnstile();
   };
 
   const handlePasswordLogin = async () => {
     if (!email.trim() || !password) {
-      showAlert("Missing details", "Enter your email and password.", "warning");
+      setOrbStatus("error");
+      setInlineError("Enter your email and password.");
+      triggerShake();
       return;
     }
     if (!turnstileToken) {
-      showAlert("Verification required", "Please complete the verification check first.", "warning");
+      setOrbStatus("error");
+      setInlineError("Complete the verification check first.");
+      triggerShake();
       return;
     }
     setLoading(true);
+    setOrbStatus("loading");
+    setInlineError(null);
     try {
       await gateway("auth.password.login", {
         email: email.trim().toLowerCase(),
@@ -96,10 +120,12 @@ export function LoginScreen() {
         turnstileToken,
       });
       await refresh();
-      navigation.goBack();
+      setOrbStatus("success");
     } catch (err) {
       bumpTurnstile();
-      showAlert("Sign in failed", err instanceof Error ? err.message : "Unable to sign in", "error");
+      setOrbStatus("error");
+      setInlineError(err instanceof Error ? err.message : "Invalid email or password.");
+      triggerShake();
     } finally {
       setLoading(false);
     }
@@ -107,24 +133,34 @@ export function LoginScreen() {
 
   const handleOtpRequest = async () => {
     if (!email.trim()) {
-      showAlert("Missing email", "Enter your email address.", "warning");
+      setOrbStatus("error");
+      setInlineError("Enter your email address.");
+      triggerShake();
       return;
     }
     if (!turnstileToken) {
-      showAlert("Verification required", "Please complete the verification check first.", "warning");
+      setOrbStatus("error");
+      setInlineError("Complete the verification check first.");
+      triggerShake();
       return;
     }
     setLoading(true);
+    setOrbStatus("loading");
+    setInlineError(null);
     try {
       await gateway("auth.otp.request", {
         email: email.trim().toLowerCase(),
         turnstileToken,
       });
+      setOtpState("idle");
+      setOtpError(null);
+      setOrbStatus("idle");
       setOtpSent(true);
-      showAlert("Code sent", `We sent a 6-digit login code to ${email.trim().toLowerCase()}.`, "success");
     } catch (err) {
       bumpTurnstile();
-      showAlert("Could not send code", err instanceof Error ? err.message : "Request failed", "error");
+      setOrbStatus("error");
+      setInlineError(err instanceof Error ? err.message : "Could not send code.");
+      triggerShake();
     } finally {
       setLoading(false);
     }
@@ -158,23 +194,32 @@ export function LoginScreen() {
 
   const handleMagicLink = async () => {
     if (!email.trim()) {
-      showAlert("Missing email", "Enter your email address.", "warning");
+      setOrbStatus("error");
+      setInlineError("Enter your email address.");
+      triggerShake();
       return;
     }
     if (!turnstileToken) {
-      showAlert("Verification required", "Please complete the verification check first.", "warning");
+      setOrbStatus("error");
+      setInlineError("Complete the verification check first.");
+      triggerShake();
       return;
     }
     setLoading(true);
+    setOrbStatus("loading");
+    setInlineError(null);
     try {
       await gateway("auth.magic_link.request", {
         email: email.trim().toLowerCase(),
         turnstileToken,
       });
       setMagicSent(true);
+      setOrbStatus("success");
     } catch (err) {
       bumpTurnstile();
-      showAlert("Could not send link", err instanceof Error ? err.message : "Request failed", "error");
+      setOrbStatus("error");
+      setInlineError(err instanceof Error ? err.message : "Could not send link.");
+      triggerShake();
     } finally {
       setLoading(false);
     }
@@ -182,34 +227,53 @@ export function LoginScreen() {
 
   const handleResetRequest = async () => {
     if (!email.trim()) {
-      showAlert("Missing email", "Enter your email address.", "warning");
+      setOrbStatus("error");
+      setInlineError("Enter your email address.");
+      triggerShake();
       return;
     }
     if (!turnstileToken) {
-      showAlert("Verification required", "Please complete the verification check first.", "warning");
+      setOrbStatus("error");
+      setInlineError("Complete the verification check first.");
+      triggerShake();
       return;
     }
     setLoading(true);
+    setOrbStatus("loading");
+    setInlineError(null);
     try {
       await gateway("auth.password.reset.request", {
         email: email.trim().toLowerCase(),
         turnstileToken,
       });
+      setOtpState("idle");
+      setOtpError(null);
+      setOtpCode("");
+      setOrbStatus("idle");
       setResetSent(true);
-      showAlert("Reset code sent", "Check your email for the 6-digit password reset code.", "success");
     } catch (err) {
       bumpTurnstile();
-      showAlert("Reset failed", err instanceof Error ? err.message : "Request failed", "error");
+      setOrbStatus("error");
+      setInlineError(err instanceof Error ? err.message : "Could not send reset code.");
+      triggerShake();
     } finally {
       setLoading(false);
     }
   };
 
   const handleResetConfirm = async () => {
-    if (otpCode.trim().length !== 6 || newPassword.length < 8) {
-      showAlert("Invalid details", "Enter the 6-digit code and a new password (8+ chars).", "warning");
+    if (otpCode.trim().length !== 6) {
+      setOtpState("error");
+      setOtpError("Enter all 6 digits to verify.");
       return;
     }
+    if (newPassword.length < 8) {
+      setOtpState("error");
+      setOtpError("New password must be at least 8 characters.");
+      return;
+    }
+    setOtpState("verifying");
+    setOtpError(null);
     setLoading(true);
     try {
       await gateway("auth.password.reset.confirm", {
@@ -218,13 +282,19 @@ export function LoginScreen() {
         newPassword,
       });
       await refresh();
-      navigation.goBack();
+      setOtpState("success");
     } catch (err) {
-      showAlert("Could not reset password", err instanceof Error ? err.message : "Invalid code", "error");
+      setOtpState("error");
+      setOtpError(err instanceof Error ? err.message : "Invalid reset code.");
     } finally {
       setLoading(false);
     }
   };
+
+  const currentOrbIcon =
+    tab === "MAGIC" ? "sparkles" : tab === "OTP" ? "mail" : "lock";
+
+  const showOtpHud = (tab === "OTP" && otpSent) || (forgotMode && resetSent);
 
   return (
     <GlassBackground>
@@ -253,22 +323,8 @@ export function LoginScreen() {
           </View>
 
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-            <MotionEntrance delay={0}>
-              <View style={styles.brand}>
-                <LogoMark size={48} />
-                <Text style={[typography.h1, { color: colors.textPrimary }]}>
-                  {forgotMode ? "Reset password" : "Welcome back"}
-                </Text>
-                <Text style={[typography.body, { color: colors.textSecondary, textAlign: "center" }]}>
-                  {forgotMode
-                    ? "We'll send a 6-digit code to reset your password"
-                    : "Sign in with password, email OTP, or magic link"}
-                </Text>
-              </View>
-            </MotionEntrance>
-
-            {!forgotMode ? (
-              <MotionEntrance delay={50}>
+            {!forgotMode && !showOtpHud ? (
+              <MotionEntrance delay={0}>
                 <GlassCard padded={false} rounded="full" contentStyle={styles.tabs}>
                   {(
                     [
@@ -302,163 +358,247 @@ export function LoginScreen() {
               </MotionEntrance>
             ) : null}
 
-            <MotionEntrance delay={100}>
-              <GlassCard contentStyle={{ gap: 14 }}>
-                {tab === "OTP" && otpSent ? (
-                  <OpticalOtpVerifier
-                    email={email}
-                    code={otpCode}
-                    onChangeCode={setOtpCode}
-                    state={otpState}
-                    errorMessage={otpError}
-                    onSubmit={() => void handleOtpVerify()}
-                    onContinue={() => navigation.goBack()}
-                    onResetError={() => {
-                      setOtpState("idle");
-                      setOtpError(null);
-                    }}
-                    onResend={() => {
-                      setOtpSent(false);
-                      setOtpCode("");
-                      setOtpState("idle");
-                      setOtpError(null);
-                      bumpTurnstile();
-                    }}
-                  />
-                ) : (
-                  <>
-                <Input
-                  label="Email"
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="you@example.com"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  leftIcon={<Mail size={16} color={colors.textTertiary} />}
-                />
-
-                {forgotMode ? (
-                  resetSent ? (
+            <MotionEntrance delay={60}>
+              <Animated.View style={{ transform: [{ translateX: cardShake }] }}>
+                <GlassCard
+                  highlight={orbStatus === "success" || orbStatus === "error"}
+                  contentStyle={{ gap: 14 }}
+                >
+                  {showOtpHud ? (
                     <>
-                      <Input
-                        label="6-digit reset code"
-                        value={otpCode}
-                        onChangeText={setOtpCode}
-                        placeholder="123456"
-                        keyboardType="number-pad"
-                        maxLength={6}
-                        leftIcon={<KeyRound size={16} color={colors.textTertiary} />}
+                      <OpticalOtpVerifier
+                        title={forgotMode ? "Reset password" : "Security check"}
+                        submitLabel={forgotMode ? "Reset & Verify" : "Verify identity"}
+                        email={email}
+                        code={otpCode}
+                        onChangeCode={setOtpCode}
+                        state={otpState}
+                        errorMessage={otpError}
+                        onSubmit={() =>
+                          void (forgotMode ? handleResetConfirm() : handleOtpVerify())
+                        }
+                        onContinue={() => navigation.goBack()}
+                        onResetError={() => {
+                          setOtpState("idle");
+                          setOtpError(null);
+                        }}
+                        onResend={() => {
+                          if (forgotMode) {
+                            setResetSent(false);
+                          } else {
+                            setOtpSent(false);
+                          }
+                          setOtpCode("");
+                          setOtpState("idle");
+                          setOtpError(null);
+                          setOrbStatus("idle");
+                          bumpTurnstile();
+                        }}
                       />
-                      <Input
-                        label="New password"
-                        value={newPassword}
-                        onChangeText={setNewPassword}
-                        placeholder="Minimum 8 characters"
-                        secureTextEntry
-                        leftIcon={<Lock size={16} color={colors.textTertiary} />}
-                      />
-                      <Button
-                        title="Reset & Sign In"
-                        size="lg"
-                        fullWidth
-                        loading={loading}
-                        onPress={() => void handleResetConfirm()}
-                      />
+                      {forgotMode && otpState !== "success" ? (
+                        <Input
+                          label="New password"
+                          value={newPassword}
+                          onChangeText={setNewPassword}
+                          placeholder="Minimum 8 characters"
+                          secureTextEntry
+                          leftIcon={<Lock size={16} color={colors.textTertiary} />}
+                        />
+                      ) : null}
                     </>
                   ) : (
                     <>
-                      <TurnstileField onVerify={handleTurnstileVerify} resetKey={turnstileKey} />
-                      <Button
-                        title="Send Reset Code"
-                        size="lg"
-                        fullWidth
-                        loading={loading}
-                        onPress={() => void handleResetRequest()}
-                      />
-                    </>
-                  )
-                ) : tab === "PASSWORD" ? (
-                  <>
-                    <Input
-                      label="Password"
-                      value={password}
-                      onChangeText={setPassword}
-                      placeholder="Enter your password"
-                      secureTextEntry
-                      leftIcon={<Lock size={16} color={colors.textTertiary} />}
-                    />
-                    <Pressable
-                      onPress={() => {
-                        setForgotMode(true);
-                        setResetSent(false);
-                        setOtpCode("");
-                        bumpTurnstile();
-                      }}
-                      style={{ alignSelf: "flex-end" }}
-                    >
-                      <Text style={[typography.caption, { color: colors.accent }]}>
-                        Forgot password?
-                      </Text>
-                    </Pressable>
-                    <TurnstileField onVerify={handleTurnstileVerify} resetKey={turnstileKey} />
-                    <Button
-                      title="Sign in"
-                      size="lg"
-                      fullWidth
-                      loading={loading}
-                      onPress={() => void handlePasswordLogin()}
-                    />
-                  </>
-                ) : tab === "OTP" ? (
-                  <>
-                    <TurnstileField onVerify={handleTurnstileVerify} resetKey={turnstileKey} />
-                    <Button
-                      title="Send Login Code"
-                      size="lg"
-                      fullWidth
-                      loading={loading}
-                      onPress={() => void handleOtpRequest()}
-                    />
-                  </>
-                ) : magicSent ? (
-                  <View style={[styles.successBox, { backgroundColor: colors.successSoft }]}>
-                    <CheckCircle2 size={22} color={colors.success} />
-                    <Text style={[typography.bodyMedium, { color: colors.success, flex: 1 }]}>
-                      Magic sign-in link sent to {email.trim().toLowerCase()}. Open it on this device to finish signing in.
-                    </Text>
-                  </View>
-                ) : (
-                  <>
-                    <TurnstileField onVerify={handleTurnstileVerify} resetKey={turnstileKey} />
-                    <Button
-                      title="Send Magic Link"
-                      size="lg"
-                      fullWidth
-                      loading={loading}
-                      icon={<Sparkles size={16} color="#ffffff" />}
-                      onPress={() => void handleMagicLink()}
-                    />
-                  </>
-                )}
+                      <View style={styles.hudHeader}>
+                        <OpticalStatusOrb
+                          status={orbStatus}
+                          idleIcon={currentOrbIcon}
+                        />
+                        <Text style={[typography.h2, { color: colors.textPrimary }]}>
+                          {orbStatus === "success"
+                            ? tab === "MAGIC"
+                              ? "Magic link sent"
+                              : "Identity verified"
+                            : forgotMode
+                              ? "Reset password"
+                              : tab === "OTP"
+                                ? "Email verification"
+                                : tab === "MAGIC"
+                                  ? "Magic sign-in"
+                                  : "Welcome back"}
+                        </Text>
+                        <Text
+                          style={[
+                            typography.body,
+                            { color: colors.textSecondary, textAlign: "center" },
+                          ]}
+                        >
+                          {orbStatus === "success"
+                            ? tab === "MAGIC"
+                              ? `Open the link sent to ${email.trim().toLowerCase()} to sign in.`
+                              : "You're securely signed in to Career Square."
+                            : forgotMode
+                              ? "Enter your email to receive a 6-digit reset code"
+                              : tab === "OTP"
+                                ? "We'll send a 6-digit code to verify your identity"
+                                : tab === "MAGIC"
+                                  ? "Passwordless sign-in link delivered to your inbox"
+                                  : "Sign in securely to your Career Square account"}
+                        </Text>
+                      </View>
 
-                {forgotMode ? (
-                  <Button
-                    title="Back to sign in"
-                    variant="ghost"
-                    fullWidth
-                    onPress={() => {
-                      setForgotMode(false);
-                      setResetSent(false);
-                      bumpTurnstile();
-                    }}
-                  />
-                ) : null}
-                  </>
-                )}
-              </GlassCard>
+                      {orbStatus === "success" ? (
+                        <View style={styles.successWrap}>
+                          <View
+                            style={[
+                              styles.verifiedBanner,
+                              {
+                                backgroundColor: "rgba(16, 185, 129, 0.14)",
+                                borderColor: "rgba(16, 185, 129, 0.48)",
+                              },
+                            ]}
+                          >
+                            <ShieldCheck size={18} color="#10b981" />
+                            <Text style={styles.verifiedLabel}>
+                              {tab === "MAGIC" ? "Link dispatched" : "Verified unlock"}
+                            </Text>
+                          </View>
+                          <Button
+                            title={tab === "MAGIC" ? "Done" : "Continue →"}
+                            size="lg"
+                            fullWidth
+                            onPress={() => navigation.goBack()}
+                          />
+                        </View>
+                      ) : (
+                        <>
+                          <Input
+                            label="Email"
+                            value={email}
+                            onChangeText={(v) => {
+                              setEmail(v);
+                              if (orbStatus === "error") {
+                                setOrbStatus("idle");
+                                setInlineError(null);
+                              }
+                            }}
+                            placeholder="you@example.com"
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            leftIcon={<Mail size={16} color={colors.textTertiary} />}
+                          />
+
+                          {forgotMode ? (
+                            <>
+                              <TurnstileField
+                                onVerify={handleTurnstileVerify}
+                                resetKey={turnstileKey}
+                              />
+                              <Button
+                                title="Send Reset Code"
+                                size="lg"
+                                fullWidth
+                                loading={loading}
+                                onPress={() => void handleResetRequest()}
+                              />
+                              <Button
+                                title="Back to sign in"
+                                variant="ghost"
+                                fullWidth
+                                onPress={() => {
+                                  setForgotMode(false);
+                                  setResetSent(false);
+                                  setOrbStatus("idle");
+                                  setInlineError(null);
+                                  bumpTurnstile();
+                                }}
+                              />
+                            </>
+                          ) : tab === "PASSWORD" ? (
+                            <>
+                              <Input
+                                label="Password"
+                                value={password}
+                                onChangeText={(v) => {
+                                  setPassword(v);
+                                  if (orbStatus === "error") {
+                                    setOrbStatus("idle");
+                                    setInlineError(null);
+                                  }
+                                }}
+                                placeholder="Enter your password"
+                                secureTextEntry
+                                leftIcon={<Lock size={16} color={colors.textTertiary} />}
+                              />
+                              <Pressable
+                                onPress={() => {
+                                  setForgotMode(true);
+                                  setResetSent(false);
+                                  setOtpCode("");
+                                  setOrbStatus("idle");
+                                  setInlineError(null);
+                                  bumpTurnstile();
+                                }}
+                                style={{ alignSelf: "flex-end" }}
+                              >
+                                <Text style={[typography.caption, { color: colors.accent }]}>
+                                  Forgot password?
+                                </Text>
+                              </Pressable>
+                              <TurnstileField
+                                onVerify={handleTurnstileVerify}
+                                resetKey={turnstileKey}
+                              />
+                              <Button
+                                title="Verify & Sign In"
+                                size="lg"
+                                fullWidth
+                                loading={loading}
+                                onPress={() => void handlePasswordLogin()}
+                              />
+                            </>
+                          ) : tab === "OTP" ? (
+                            <>
+                              <TurnstileField
+                                onVerify={handleTurnstileVerify}
+                                resetKey={turnstileKey}
+                              />
+                              <Button
+                                title="Send Login Code"
+                                size="lg"
+                                fullWidth
+                                loading={loading}
+                                onPress={() => void handleOtpRequest()}
+                              />
+                            </>
+                          ) : (
+                            <>
+                              <TurnstileField
+                                onVerify={handleTurnstileVerify}
+                                resetKey={turnstileKey}
+                              />
+                              <Button
+                                title="Send Magic Link"
+                                size="lg"
+                                fullWidth
+                                loading={loading}
+                                icon={<Sparkles size={16} color="#ffffff" />}
+                                onPress={() => void handleMagicLink()}
+                              />
+                            </>
+                          )}
+
+                          {inlineError ? (
+                            <Text style={styles.inlineError}>{inlineError}</Text>
+                          ) : null}
+                        </>
+                      )}
+                    </>
+                  )}
+                </GlassCard>
+              </Animated.View>
             </MotionEntrance>
 
-            <MotionEntrance delay={150}>
+            <MotionEntrance delay={120}>
               <Pressable
                 onPress={() => navigation.replace("Register")}
                 style={styles.switchRow}
@@ -491,11 +631,15 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: spacing[4],
-    paddingTop: spacing[4],
+    paddingTop: spacing[2],
     paddingBottom: spacing[8],
-    gap: 16,
+    gap: 14,
   },
-  brand: { alignItems: "center", gap: 8 },
+  hudHeader: {
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 4,
+  },
   tabs: { flexDirection: "row", padding: 4 },
   tabBtn: {
     flex: 1,
@@ -505,12 +649,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tabLabel: { fontSize: 12, fontWeight: "600" },
-  successBox: {
+  successWrap: {
+    gap: 12,
+    marginTop: 4,
+  },
+  verifiedBanner: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.2,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    padding: 14,
-    borderRadius: radius.md,
+    justifyContent: "center",
+    gap: 8,
+  },
+  verifiedLabel: {
+    color: "#34d399",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  inlineError: {
+    color: "#f87171",
+    fontSize: 13,
+    fontWeight: "600",
+    textAlign: "center",
   },
   switchRow: { alignItems: "center", paddingVertical: 8 },
 });

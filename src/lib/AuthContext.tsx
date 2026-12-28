@@ -6,8 +6,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import * as Linking from "expo-linking";
 import { useQueryClient } from "@tanstack/react-query";
-import { gateway, getMe, logout } from "./api";
+import { API_BASE, gateway, getMe, logout } from "./api";
 import type { SessionUser } from "./types";
 
 interface AuthContextValue {
@@ -63,6 +64,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+  }, [refresh]);
+
+  // Handle magic-link deep links: careersquare://auth/magic?token=...
+  useEffect(() => {
+    const consumeMagicLinkUrl = async (url: string | null) => {
+      if (!url || !API_BASE) return;
+      try {
+        const parsed = Linking.parse(url);
+        const path = (parsed.path ?? "").replace(/^\/+/, "");
+        const token =
+          typeof parsed.queryParams?.token === "string"
+            ? parsed.queryParams.token
+            : null;
+        if (token && (path === "auth/magic" || parsed.hostname === "auth")) {
+          await fetch(
+            `${API_BASE}/auth/magic?token=${encodeURIComponent(token)}`,
+            {
+              method: "GET",
+              credentials: "include",
+              redirect: "manual",
+            },
+          );
+          await refresh();
+        }
+      } catch {
+        // Ignore malformed or unrelated deep links
+      }
+    };
+
+    void Linking.getInitialURL().then(consumeMagicLinkUrl);
+    const subscription = Linking.addEventListener("url", (event) => {
+      void consumeMagicLinkUrl(event.url);
+    });
+    return () => subscription.remove();
   }, [refresh]);
 
   useEffect(() => {
