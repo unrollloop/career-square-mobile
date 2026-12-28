@@ -83,6 +83,7 @@ export async function getMe(): Promise<{ user: SessionUser | null }> {
   if (!API_BASE) return { user: null };
   const res = await fetch(`${API_BASE}/auth/me`, {
     credentials: "include",
+    cache: "no-store",
   });
   if (!res.ok) return { user: null };
   return res.json();
@@ -107,6 +108,7 @@ export async function fetchPublicJobs(
   }
   const res = await fetch(`${requireApiBase()}/public/jobs?${search.toString()}`, {
     credentials: "include",
+    cache: "no-store",
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -120,6 +122,7 @@ export async function fetchPublicJobs(
 export async function fetchPublicJob(slug: string): Promise<JobDetail> {
   const res = await fetch(`${requireApiBase()}/public/jobs/${encodeURIComponent(slug)}`, {
     credentials: "include",
+    cache: "no-store",
   });
   if (!res.ok) {
     throw new Error("Job not found or no longer available");
