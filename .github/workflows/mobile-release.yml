@@ -100,6 +100,16 @@ jobs:
       - name: Expo Prebuild (iOS)
         run: npx expo prebuild --platform ios --non-interactive
 
+      - name: Fix fmt consteval compatibility for newer Xcode
+        working-directory: ios
+        run: |
+          if [ -f "Pods/fmt/include/fmt/core.h" ]; then
+            sed -i '' 's/#  define FMT_USE_CONSTEVAL 1/#  define FMT_USE_CONSTEVAL 0/g' Pods/fmt/include/fmt/core.h || true
+          fi
+          if [ -f "Pods/fmt/include/fmt/base.h" ]; then
+            sed -i '' 's/#  define FMT_USE_CONSTEVAL 1/#  define FMT_USE_CONSTEVAL 0/g' Pods/fmt/include/fmt/base.h || true
+          fi
+
       - name: Build iOS Simulator App
         working-directory: ios
         run: |
@@ -113,6 +123,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            OTHER_CPLUSPLUSFLAGS='$(inherited) -DFMT_USE_CONSTEVAL=0' \
             build
           mkdir -p ../artifacts
           ditto -c -k --sequesterRsrc --keepParent \
