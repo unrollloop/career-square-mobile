@@ -272,7 +272,7 @@ export function AccountScreen() {
           ) : null}
 
           <Text style={[styles.footerNote, { color: colors.textTertiary }]}>
-            Career Square Mobile v0.1.0 · Unroll Loop Technologies
+            Career Square Mobile v1.0.0 · Unroll Loop Technologies
           </Text>
         </ScrollView>
       </SafeAreaView>
